@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>จอแสดงคิว</title>
+  <link rel="preload" href="assets/fonts/LINESeedSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="queue-screen">
+    <header>
+      <h1 id="title">คิวของคุณ</h1>
+      <div id="clock" class="num" style="font-size:clamp(18px,2.4vw,32px);opacity:.8"></div>
+    </header>
+
+    <section>
+      <div class="queue-grid" id="grid"></div>
+    </section>
+
+    <footer class="queue-footer" id="footer">
+      กรุณารอเรียกคิว · สแกนจ่ายก่อนรับเครื่องดื่มและอาหาร
+    </footer>
+  </div>
+
+  <script type="module" src="js/queue.js"></script>
+</body>
+</html>

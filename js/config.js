@@ -1,0 +1,61 @@
+/* ==========================================================
+   CONFIG — edit this file to customise the shop.
+   Nothing secret lives here: PIN hashes are checked in the
+   browser for the MVP only. Move auth to the server before
+   going live (see README).
+   ========================================================== */
+
+export const SHOP = {
+  name: "Il Tiramisù",         // shown in the top bar and receipts
+  subtitle: "Coffee & Patisserie",
+  logo: "assets/logo-full.png",  // full logo (lock screen)
+  logoMark: "assets/logo-mark.png", // symbol only (sidebar, browser icon)
+  currency: "THB",
+  locale: "th-TH",
+  emoji: "☕",
+  // PromptPay receiving account — ONE account for all QR payments
+  promptpay: {
+    target: "0812345678",       // phone number, national ID, or e-Wallet ID
+    merchantName: "SHOP NAME",  // up to 25 chars, uppercase recommended
+    merchantCity: "NAKHON SI THAMMARAT",
+  },
+};
+
+/* Menu. `cat` must match a key in CATEGORIES. `price` in baht. */
+export const CATEGORIES = [
+  { id: "coffee", label: "กาแฟ" },
+  { id: "tea", label: "ชา & เครื่องดื่ม" },
+  { id: "dessert", label: "ของหวาน" },
+  { id: "pizza", label: "พิซซ่า" },
+];
+
+export const MENU = [
+  { id: "m1", cat: "coffee", name: "อเมริกาโน่", price: 55, emoji: "☕" },
+  { id: "m2", cat: "coffee", name: "ลาเต้", price: 65, emoji: "🥛", options: ["เย็น", "ร้อน"] },
+  { id: "m3", cat: "coffee", name: "คาปูชิโน่", price: 65, emoji: "☕" },
+  { id: "m4", cat: "tea", name: "ชาเขียวมัทฉะ", price: 70, emoji: "🍵" },
+  { id: "m5", cat: "tea", name: "โซดามะนาว", price: 45, emoji: "🍋" },
+  { id: "m6", cat: "dessert", name: "บราวนี่", price: 60, emoji: "🍫" },
+  { id: "m7", cat: "dessert", name: "ชีสเค้ก", price: 85, emoji: "🍰" },
+  { id: "m8", cat: "pizza", name: "มาร์เกริตา 9 นิ้ว", price: 179, emoji: "🍕", badge: "ขายดี" },
+  { id: "m9", cat: "pizza", name: "เปปเปอโรนี 9 นิ้ว", price: 199, emoji: "🍕" },
+];
+
+/* Staff & roles. `pinHash` = SHA-256 hex of the PIN (see README).
+   Owner sees money/reports; staff can only sell. */
+export const STAFF = [
+  // PIN 1234 (owner) — REPLACE before use
+  { id: "owner", name: "เจ้าของ", role: "owner", pinHash: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4" },
+  // PIN 0000 (staff) — REPLACE before use
+  { id: "s1", name: "พนักงาน 1", role: "staff", pinHash: "9af15b336e6a9619928537df30b2e6a2376569fcf9d7e773eccede65606529a0" },
+];
+
+/* Role permissions — the single place to change who can do what */
+/* Roles, highest to lowest: admin > owner (เจ้าของร้าน) > staff */
+export const PERMISSIONS = {
+  admin: { sell: true, refund: true, editMenu: true, viewReports: true, closeDay: true, manageStaff: true, manageAdmins: true, viewAudit: true },
+  owner: { sell: true, refund: true, editMenu: true, viewReports: true, closeDay: true, manageStaff: true, manageAdmins: false, viewAudit: false },
+  staff: { sell: true, refund: false, editMenu: false, viewReports: false, closeDay: true, manageStaff: false, manageAdmins: false, viewAudit: false },
+};
+
+export const AUTO_LOCK_MS = 3 * 60 * 1000; // lock the screen after 3 min idle
