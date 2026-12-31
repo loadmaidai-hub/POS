@@ -64,7 +64,7 @@ function greet() {
 
 function tick() {
   const now = new Date();
-  $("#lockClock").textContent = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+  $("#lockClock").textContent = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   $("#lockDate").textContent = now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long" });
 }
 
