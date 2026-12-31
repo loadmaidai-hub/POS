@@ -107,7 +107,7 @@ body { background: var(--canvas); }
 .nav-brand {
   width: 44px; height: 44px; border-radius: 14px; margin-bottom: var(--space-4);
   background: #fff; border: 1px solid var(--line); font-size: 20px;
-  display: grid; place-items: center; font-weight: 800;
+  display: grid; place-items: center; font-weight: 700;
 }
 .nav-btn {
   width: 100%; min-height: 64px; padding: 10px 4px;
@@ -363,7 +363,7 @@ button { touch-action: manipulation; }
 }
 .lock__logo-wrap img { display: block; width: 168px; height: auto; }
 .lock__greet { margin: 0; font-size: 13px; font-weight: 700; color: var(--accent); }
-.lock__clock { margin: 4px 0 0; font-size: 34px; font-weight: 800; line-height: 1; color: var(--ink-900); letter-spacing: -0.01em; }
+.lock__clock { margin: 4px 0 0; font-size: 34px; font-weight: 700; line-height: 1; color: var(--ink-900); letter-spacing: -0.01em; }
 .lock__date { margin: 0; font-size: 13px; color: var(--ink-500); }
 
 /* right column */
@@ -377,7 +377,7 @@ button { touch-action: manipulation; }
   font-size: 14px; font-weight: 700; color: var(--ink-500);
 }
 .lock__back:hover { color: var(--ink-900); }
-.lock__title { margin: 0; font-size: 22px; font-weight: 800; color: var(--ink-900); }
+.lock__title { margin: 0; font-size: 22px; font-weight: 700; color: var(--ink-900); }
 .lock__sub { margin: 0; font-size: 14px; color: var(--ink-500); }
 
 .user-list {
@@ -394,11 +394,11 @@ button { touch-action: manipulation; }
 .user-chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .avatar {
   width: 40px; height: 40px; border-radius: 50%; flex: none;
-  display: grid; place-items: center; font-weight: 800; font-size: 16px;
+  display: grid; place-items: center; font-weight: 700; font-size: 16px;
   background: var(--brand-100); color: var(--brand-500);
 }
 .user-chip__text { display: grid; min-width: 0; }
-.user-chip__name { font-weight: 800; color: var(--ink-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-chip__name { font-weight: 700; color: var(--ink-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-chip__role { font-size: 12px; color: var(--ink-500); }
 
 .pin-area { display: grid; justify-items: center; gap: 10px; width: 100%; }
@@ -418,7 +418,7 @@ button { touch-action: manipulation; }
   width: 66px; height: 56px; border-radius: 16px;
   background: var(--surface); border: 1px solid var(--line);
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.06);
-  font-size: 22px; font-weight: 800; color: var(--ink-900);
+  font-size: 22px; font-weight: 700; color: var(--ink-900);
   transition: transform 90ms ease, background 90ms ease;
   touch-action: manipulation; user-select: none;
 }
@@ -467,7 +467,7 @@ button { touch-action: manipulation; }
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
   padding: var(--space-5); box-shadow: var(--shadow-1); margin-bottom: var(--space-4);
 }
-.reports .card h3 { margin: 0 0 var(--space-4); font-size: var(--fs-md); font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.reports .card h3 { margin: 0 0 var(--space-4); font-size: var(--fs-md); font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .reports details.card summary { cursor: pointer; list-style: none; }
 .reports details.card summary::-webkit-details-marker { display: none; }
 .reports details.card summary h3::before { content: "▸ "; color: var(--ink-500); }
@@ -520,7 +520,7 @@ button { touch-action: manipulation; }
 
 .rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .rank li { display: grid; gap: 6px; }
-.rank__top { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; }
+.rank__top { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
 .rank .muted { font-size: var(--fs-sm); }
 
 /* cancel / refund dialog */
@@ -565,8 +565,75 @@ button { touch-action: manipulation; }
   position: fixed; top: 16px; right: 136px; z-index: 2;
   display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 40px; padding: 0 14px;
   border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line);
-  font: inherit; font-size: 13px; font-weight: 800; letter-spacing: .04em; color: var(--ink-700); cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--ink-700); cursor: pointer;
 }
 .lock__lang:hover { border-color: var(--accent); }
 /* sidebar: the language button is text-only */
-#btnLang { font-weight: 800; font-size: 13px; letter-spacing: .04em; color: var(--ink-700); }
+#btnLang { font-weight: 700; font-size: 13px; letter-spacing: .04em; color: var(--ink-700); }
+
+/* ==========================================================
+   LAYOUT PASS v15 — follows the EsYen reference screens
+   - wide labelled sidebar on desktop/tablet landscape
+   - primary "sell" action filled in brand colour
+   - cash = dark button, QR = brand button (as in EsYen)
+   ========================================================== */
+@media (min-width: 1101px) {
+  .app { grid-template-columns: 232px 1fr 400px; }
+  .sidebar { align-items: stretch; padding: var(--space-5) var(--space-3); gap: 4px; }
+  .nav-brand {
+    width: auto; height: auto; margin: 0 0 var(--space-5); padding: 0 var(--space-2);
+    background: none; border: 0; display: flex; align-items: center; gap: 10px;
+    font-size: var(--fs-md); font-weight: 700; color: var(--ink-900);
+  }
+  .nav-brand img { width: 30px; }
+  .nav-brand::after { content: "Il Tiramisù"; }
+  .nav-btn {
+    width: 100%; min-height: 52px; padding: 0 var(--space-3);
+    flex-direction: row; justify-content: flex-start; gap: 12px;
+    font-size: 15px; border-radius: 14px;
+  }
+  .nav-btn svg { width: 20px; height: 20px; }
+  .nav-spacer { flex: 1; }
+  /* primary action at the top of the sidebar, like EsYen's "เปิดหน้าขาย" */
+  .sidebar > .nav-btn:first-of-type {
+    background: var(--brand-500); color: #fff; min-height: 56px; margin-bottom: var(--space-2);
+  }
+  .sidebar > .nav-btn:first-of-type[aria-current="true"] { background: var(--brand-500); color: #fff; }
+  .sidebar > .nav-btn:first-of-type:hover { background: var(--brand-600); color: #fff; }
+}
+
+/* cash = dark, QR = brand (EsYen bill panel) */
+#btnPayCash { background: var(--ink-900); color: var(--surface); border: 0; }
+#btnPayCash:hover { opacity: .9; }
+
+/* ---------- v15 reports: daily bar chart (EsYen-style overview) ---------- */
+.rep-chart .bars {
+  display: flex; align-items: stretch; gap: 8px; height: 220px; margin-top: var(--space-3);
+  padding-top: var(--space-3); border-top: 1px dashed var(--line);
+}
+.bars__col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.bars__bar {
+  flex: 1; position: relative; display: flex; align-items: flex-end;
+  background: linear-gradient(to top, var(--canvas), transparent 100%);
+  border-radius: 10px 10px 4px 4px;
+}
+.bars__bar i {
+  display: block; width: 100%; min-height: 3px; border-radius: 10px 10px 4px 4px;
+  background: var(--brand-500); transition: height var(--motion);
+}
+.bars__lbl { font-size: 12px; color: var(--ink-500); text-align: center; font-weight: 700; }
+
+/* ---------- v16 bills page & order-type switch ---------- */
+.seg--type { display: flex; margin: var(--space-4) var(--space-5) 0; }
+.seg--type button { flex: 1; }
+.bills-tools { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin-bottom: var(--space-3); }
+.bills-search { flex: 1 1 260px; min-width: 0; }
+.bills-tools .seg { flex-wrap: wrap; }
+.bills-none { padding: var(--space-5) 0; text-align: center; }
+.status-pill {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: var(--canvas); color: var(--ink-700); white-space: nowrap;
+}
+.status-pill--paid, .status-pill--making, .status-pill--ready, .status-pill--served { background: #e4f5ec; color: var(--ok); }
+.status-pill--refunded { background: #fbe7e7; color: var(--danger); }
+.status-pill--unpaid { background: #fdf3dc; color: var(--warn); }

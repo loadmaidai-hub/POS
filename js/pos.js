@@ -18,6 +18,7 @@ const catLabel = (c) => pickField(c, "label");
 
 /* ---------- ui state (not persisted) ---------- */
 const ui = {
+  orderType: "dine",  // dine | takeaway | delivery — applies to the next bill only
   category: CATEGORIES[0].id,
   cart: [],           // { key, id, name, price, qty, option }
   scopeFromStore: "store",
@@ -277,7 +278,7 @@ function renderCart() {
               <button data-d="1" data-key="${esc(l.key)}" aria-label="${t("cart.inc")}">+</button>
             </div>
           </div>
-          <div class="num" style="font-weight:800">${money(l.price * l.qty)}</div>
+          <div class="num" style="font-weight:700">${money(l.price * l.qty)}</div>
         </div>`
       )
       .join("");
@@ -328,12 +329,23 @@ function createOrder() {
   const scope = currentScope();
   const orderLines = ui.cart.map((l) => ({ name: l.name, option: l.option, price: l.price, qty: l.qty }));
   const total = cartTotal();
-  const ok = store.placeOrder({ lines: orderLines, total }, auth.actor());
+  const ok = store.placeOrder({ lines: orderLines, total, orderType: ui.orderType }, auth.actor());
   if (!ok) { toast(t("toast.staleReload")); return null; }
+  ui.orderType = "dine";
+  syncOrderType();
   const s = store.get();
   const order = s.orders.filter((o) => o.scope === scope).at(-1);
   return order;
 }
+
+/* order type switch (dine-in / takeaway / delivery) */
+function syncOrderType() {
+  $$("#orderType [data-otype]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.otype === ui.orderType)));
+}
+$$("#orderType [data-otype]").forEach((b) => (b.onclick = () => {
+  ui.orderType = b.dataset.otype;
+  syncOrderType();
+}));
 
 $("#btnPayCash").onclick = () => {
   const order = createOrder();
@@ -381,7 +393,7 @@ $("#btnPayQR").onclick = () => {
     <div class="sheet">
       <h2>${t("qr.title", { q: fmtQueue(order.queue) })}</h2>
       <div class="qr-box"><div id="qrHost"></div>
-        <div class="num" style="font-size:var(--fs-xl);font-weight:800;color:#1d1f24">${money(order.total)}</div>
+        <div class="num" style="font-size:var(--fs-xl);font-weight:700;color:#1d1f24">${money(order.total)}</div>
       </div>
       <p style="margin:0;color:var(--ink-500);text-align:center">${t("qr.hint")}</p>
       <div class="pay-row">
@@ -697,6 +709,17 @@ function renderReports() {
       </section>
     </div>
 
+    <section class="card rep-chart">
+      <h3>${t("rep.daily")}</h3>
+      ${days.length ? `<div class="bars" role="img" aria-label="${t("rep.daily")}">
+        ${days.slice(-14).map((d) => `
+          <div class="bars__col" title="${esc(fmtDay(d.day, { day: "numeric", month: "short" }))}: ${money(d.store + d.event)}">
+            <div class="bars__bar"><i style="height:${pct(d.store + d.event, maxDay)}%"></i></div>
+            <span class="bars__lbl num">${fmtDay(d.day, { day: "numeric" })}</span>
+          </div>`).join("")}
+      </div>` : `<p class="muted">${t("rep.noSales")}</p>`}
+    </section>
+
     <section class="card">
       <h3>${t("rep.daily")}</h3>
       ${days.length ? `
@@ -790,6 +813,139 @@ $("#btnReports").onclick = () => {
   $("#reports").hidden = false;
   renderReports();
 };
+
+/* ==========================================================
+   BILLS & SALES — every bill in the range, searchable, filterable
+   ========================================================== */
+const bills = { q: "", filter: "all" };   // filter: all | cash | promptpay | refunded
+
+function openBills() {
+  $("#app").hidden = true;
+  $("#reports").hidden = true;
+  $("#bills").hidden = false;
+  renderBills();
+}
+
+const orderTypeLabel = (o) => t("order." + (o.orderType ?? "dine"));
+
+function billRows(inRange) {
+  const q = bills.q.trim().toLowerCase();
+  return inRange
+    .filter((o) => o.status !== "unpaid")
+    .filter((o) => {
+      if (bills.filter === "all") return true;
+      if (bills.filter === "refunded") return o.status === "refunded";
+      return PAID.includes(o.status) && o.payMethod === bills.filter;
+    })
+    .filter((o) => !q || fmtQueue(o.queue).toLowerCase().includes(q) || o.lines.some((l) => l.name.toLowerCase().includes(q)))
+    .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function renderBillRows(rows) {
+  const tm = (ts) => new Date(ts).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+  $("#billRows").innerHTML = rows.length ? `<div class="table-wrap"><table>
+    <thead><tr>
+      <th>${t("bills.colTime")}</th><th>${t("bills.colQueue")}</th><th>${t("bills.colItems")}</th>
+      <th class="col-opt">${t("bills.colType")}</th><th>${t("bills.colPay")}</th><th class="num">${t("bills.colTotal")}</th><th>${t("bills.colStatus")}</th>
+    </tr></thead>
+    <tbody>
+      ${rows.map((o) => `
+        <tr class="${o.status === "refunded" ? "is-empty" : ""}">
+          <td class="num">${tm(o.createdAt)}</td>
+          <td><b class="num">${fmtQueue(o.queue)}</b></td>
+          <td>${esc(o.lines.map((l) => l.name + " ×" + l.qty).join(", "))}</td>
+          <td class="col-opt">${esc(orderTypeLabel(o))}</td>
+          <td>${o.payMethod === "promptpay" ? t("pay.promptpay") : o.payMethod === "cash" ? t("pay.cash") : "—"}</td>
+          <td class="num">${money(o.total)}</td>
+          <td><span class="status-pill status-pill--${o.status}">${esc(statusLabel(o.status))}</span></td>
+        </tr>`).join("")}
+    </tbody>
+  </table></div>` : `<p class="muted bills-none">${t("bills.none")}</p>`;
+}
+
+function renderBills() {
+  const { from, to } = activeRange();
+  const start = dayStart(from);
+  const end = dayStart(addDays(to, 1));
+  const s = store.get();
+  const inRange = s.orders.filter((o) => o.status !== "void" && o.createdAt >= start && o.createdAt < end);
+  const sum = summarize(inRange);
+  const rangeLabel = from === to
+    ? fmtDay(from, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    : `${fmtDay(from, { day: "numeric", month: "short" })} – ${fmtDay(to)}`;
+  const filters = [["all", "bills.all"], ["cash", "pay.cash"], ["promptpay", "pay.promptpay"], ["refunded", "bills.refunded"]];
+
+  $("#bills").innerHTML = `
+    <div class="rep-head">
+      <button class="btn btn--ghost" id="billsBack">${t("bills.back")}</button>
+      <div>
+        <h1 class="rep-title">${t("bills.title")}</h1>
+        <p class="rep-sub">${esc(rangeLabel)}</p>
+      </div>
+    </div>
+
+    <div class="card rep-filter">
+      <div class="seg" role="group" aria-label="${t("rep.rangeAria")}">
+        ${PRESETS.map((p) => `<button type="button" data-bpreset="${p.id}" aria-pressed="${rep.preset === p.id}">${t("rep.p." + p.id)}</button>`).join("")}
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi kpi--hero">
+        <div class="kpi__label">${t("bills.kBills")}</div>
+        <div class="kpi__value num">${sum.count}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">${t("bills.kSales")}</div>
+        <div class="kpi__value num">${money(sum.revenue)}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">${t("bills.kAvg")}</div>
+        <div class="kpi__value num">${money(sum.avg)}</div>
+      </div>
+      <div class="kpi ${sum.refundCount ? "kpi--warn" : ""}">
+        <div class="kpi__label">${t("bills.kRefund")}</div>
+        <div class="kpi__value num">${sum.refundCount}</div>
+        <div class="kpi__sub">${money(sum.refundTotal)}</div>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="bills-tools">
+        <input class="field bills-search" id="billsSearch" type="search" value="${esc(bills.q)}" placeholder="${t("bills.search")}" />
+        <div class="seg" role="group">
+          ${filters.map(([id, key]) => `<button type="button" data-bfilter="${id}" aria-pressed="${bills.filter === id}">${t(key)}</button>`).join("")}
+        </div>
+      </div>
+      <div id="billRows"></div>
+    </section>
+  `;
+
+  renderBillRows(billRows(inRange));
+
+  $("#billsBack").onclick = () => {
+    $("#bills").hidden = true;
+    $("#app").hidden = false;
+  };
+  $$("[data-bpreset]", $("#bills")).forEach((b) => (b.onclick = () => {
+    rep.preset = b.dataset.bpreset;
+    renderBills();
+  }));
+  $$("[data-bfilter]", $("#bills")).forEach((b) => (b.onclick = () => {
+    bills.filter = b.dataset.bfilter;
+    renderBills();
+  }));
+  // search re-renders only the rows so the input keeps focus while typing
+  $("#billsSearch").oninput = (e) => {
+    bills.q = e.target.value;
+    const { from, to } = activeRange();
+    const end = dayStart(addDays(to, 1));
+    const inRange = store.get().orders.filter((o) => o.status !== "void" && o.createdAt >= dayStart(from) && o.createdAt < end);
+    renderBillRows(billRows(inRange));
+  };
+}
+
+$("#btnBills").onclick = () => openBills();
 
 /* ==========================================================
    MENU MANAGER — add / edit / delete products (owner & admin)
