@@ -7,7 +7,9 @@
 
 const KEY = "pos.theme";
 export const THEMES = ["system", "light", "dark"];
-export const THEME_LABEL = { system: "ตามระบบ", light: "สว่าง", dark: "มืด" };
+import { t, onLangChange } from "./i18n.js";
+
+const themeLabel = (id) => t("theme." + id);
 
 const ICONS = {
   system: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg>`,
@@ -41,9 +43,9 @@ export function cycleTheme() {
 function refreshThemeButtons() {
   const pref = getTheme();
   document.querySelectorAll("[data-theme-btn]").forEach((b) => {
-    b.innerHTML = `${ICONS[pref]}<span class="theme-label">${THEME_LABEL[pref]}</span>`;
-    b.setAttribute("aria-label", `ธีม: ${THEME_LABEL[pref]} (กดเพื่อสลับ)`);
-    b.title = `ธีม: ${THEME_LABEL[pref]}`;
+    b.innerHTML = `${ICONS[pref]}<span class="theme-label">${themeLabel(pref)}</span>`;
+    b.setAttribute("aria-label", t("theme.aria", { theme: themeLabel(pref) }));
+    b.title = t("theme.title", { theme: themeLabel(pref) });
   });
 }
 
@@ -52,4 +54,5 @@ export function bindThemeButtons() {
   applyTheme(getTheme());
   document.querySelectorAll("[data-theme-btn]").forEach((b) => (b.onclick = cycleTheme));
   refreshThemeButtons();
+  onLangChange(refreshThemeButtons);
 }

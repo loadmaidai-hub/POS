@@ -17,7 +17,6 @@ export const SHOP = {
   logo: "assets/logo-full.png",  // full logo (lock screen)
   logoMark: "assets/logo-mark.png", // symbol only (sidebar, browser icon)
   currency: "THB",
-  locale: "th-TH",
   emoji: "☕",
   // PromptPay receiving account — ONE account for all QR payments
   promptpay: {
@@ -27,24 +26,26 @@ export const SHOP = {
   },
 };
 
-/* Menu. `cat` must match a key in CATEGORIES. `price` in baht. */
+/* Menu categories. `label` is Thai; add label_en / label_it for other languages. */
 export const CATEGORIES = [
-  { id: "coffee", label: "กาแฟ" },
-  { id: "tea", label: "ชา & เครื่องดื่ม" },
-  { id: "dessert", label: "ของหวาน" },
-  { id: "pizza", label: "พิซซ่า" },
+  { id: "coffee", label: "กาแฟ", label_en: "Coffee", label_it: "Caffè" },
+  { id: "tea", label: "ชา & เครื่องดื่ม", label_en: "Tea & drinks", label_it: "Tè e bevande" },
+  { id: "dessert", label: "ของหวาน", label_en: "Desserts", label_it: "Dolci" },
+  { id: "pizza", label: "พิซซ่า", label_en: "Pizza", label_it: "Pizza" },
 ];
 
+/* Menu. `cat` must match a key in CATEGORIES. `price` in baht.
+   name_en / name_it are optional translations shown in those languages. */
 export const MENU = [
-  { id: "m1", cat: "coffee", name: "อเมริกาโน่", price: 55, emoji: "☕" },
-  { id: "m2", cat: "coffee", name: "ลาเต้", price: 65, emoji: "🥛", options: ["เย็น", "ร้อน"] },
-  { id: "m3", cat: "coffee", name: "คาปูชิโน่", price: 65, emoji: "☕" },
-  { id: "m4", cat: "tea", name: "ชาเขียวมัทฉะ", price: 70, emoji: "🍵" },
-  { id: "m5", cat: "tea", name: "โซดามะนาว", price: 45, emoji: "🍋" },
-  { id: "m6", cat: "dessert", name: "บราวนี่", price: 60, emoji: "🍫" },
-  { id: "m7", cat: "dessert", name: "ชีสเค้ก", price: 85, emoji: "🍰" },
-  { id: "m8", cat: "pizza", name: "มาร์เกริตา 9 นิ้ว", price: 179, emoji: "🍕", badge: "ขายดี" },
-  { id: "m9", cat: "pizza", name: "เปปเปอโรนี 9 นิ้ว", price: 199, emoji: "🍕" },
+  { id: "m1", cat: "coffee", name: "อเมริกาโน่", name_en: "Americano", name_it: "Americano", price: 55, emoji: "☕" },
+  { id: "m2", cat: "coffee", name: "ลาเต้", name_en: "Latte", name_it: "Latte", price: 65, emoji: "🥛", options: ["เย็น", "ร้อน"] },
+  { id: "m3", cat: "coffee", name: "คาปูชิโน่", name_en: "Cappuccino", name_it: "Cappuccino", price: 65, emoji: "☕" },
+  { id: "m4", cat: "tea", name: "ชาเขียวมัทฉะ", name_en: "Matcha green tea", name_it: "Tè verde matcha", price: 70, emoji: "🍵" },
+  { id: "m5", cat: "tea", name: "โซดามะนาว", name_en: "Lemon soda", name_it: "Soda al limone", price: 45, emoji: "🍋" },
+  { id: "m6", cat: "dessert", name: "บราวนี่", name_en: "Brownie", name_it: "Brownie", price: 60, emoji: "🍫" },
+  { id: "m7", cat: "dessert", name: "ชีสเค้ก", name_en: "Cheesecake", name_it: "Cheesecake", price: 85, emoji: "🍰" },
+  { id: "m8", cat: "pizza", name: "มาร์เกริตา 9 นิ้ว", name_en: "Margherita 9\"", name_it: "Margherita 22 cm", price: 179, emoji: "🍕", badge: "ขายดี", badge_en: "Best seller", badge_it: "Più venduto" },
+  { id: "m9", cat: "pizza", name: "เปปเปอโรนี 9 นิ้ว", name_en: "Pepperoni 9\"", name_it: "Pepperoni 22 cm", price: 199, emoji: "🍕" },
 ];
 
 /* Staff & roles. `pinHash` = SHA-256 hex of the PIN (see README).

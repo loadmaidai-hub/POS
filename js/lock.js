@@ -9,6 +9,7 @@
 import { STAFF } from "./config.js";
 import { auth } from "./auth.js";
 import { bindThemeButtons } from "./theme.js";
+import { t, locale, onLangChange, applyI18n } from "./i18n.js";
 
 const MAX_TRIES = 5;
 const COOLDOWN_S = 30;
@@ -16,7 +17,6 @@ const COOLDOWN_S = 30;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const ROLE_LABEL = { admin: "แอดมิน", owner: "เจ้าของร้าน", staff: "พนักงาน" };
 
 let selected = null;      // staff record chosen on the user list
 let pin = "";
@@ -32,7 +32,7 @@ function renderUsers() {
       <span class="avatar" aria-hidden="true">${esc(s.name.trim().charAt(0))}</span>
       <span class="user-chip__text">
         <span class="user-chip__name">${esc(s.name)}</span>
-        <span class="user-chip__role">${ROLE_LABEL[s.role] ?? s.role}</span>
+        <span class="user-chip__role">${t("role." + s.role)}</span>
       </span>
     </button>`).join("");
 }
@@ -40,7 +40,7 @@ function renderUsers() {
 function renderKeypad() {
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
   $("#keypad").innerHTML = keys
-    .map((k) => (k ? `<button type="button" data-k="${k}" aria-label="${k === "⌫" ? "ลบ" : k}">${k}</button>` : "<span></span>"))
+    .map((k) => (k ? `<button type="button" data-k="${k}" aria-label="${k === "⌫" ? t("lock.delete") : k}">${k}</button>` : "<span></span>"))
     .join("");
 }
 
@@ -59,13 +59,13 @@ function shake() {
 
 function greet() {
   const h = new Date().getHours();
-  $("#greet").textContent = h < 11 ? "สวัสดียามเช้า ☀️" : h < 17 ? "สวัสดียามบ่าย 🌤" : "สวัสดียามเย็น 🌙";
+  $("#greet").textContent = h < 11 ? t("lock.morning") : h < 17 ? t("lock.afternoon") : t("lock.evening");
 }
 
 function tick() {
   const now = new Date();
-  $("#lockClock").textContent = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  $("#lockDate").textContent = now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long" });
+  $("#lockClock").textContent = now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  $("#lockDate").textContent = now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
 }
 
 /* ---------- state ---------- */
@@ -78,8 +78,8 @@ function selectUser(id) {
   $("#lockUsers").hidden = isPin;
   $("#pinArea").hidden = !isPin;
   $("#lockBack").hidden = !isPin;
-  $("#lockTitle").textContent = isPin ? `สวัสดี ${selected.name}` : "เลือกผู้ใช้";
-  $("#lockSub").textContent = isPin ? "ใส่รหัส PIN 4 หลัก" : "แตะชื่อของคุณเพื่อเข้าใช้งาน";
+  $("#lockTitle").textContent = isPin ? t("lock.hello", { name: selected.name }) : t("lock.pickUser");
+  $("#lockSub").textContent = isPin ? t("lock.enterPin") : t("lock.tapName");
 }
 
 function startCooldown() {
@@ -91,10 +91,10 @@ function startCooldown() {
       clearInterval(cooldownTimer);
       cooldownTimer = null;
       $("#keypad").classList.remove("is-cooling");
-      setError("ลองใส่ PIN อีกครั้งได้แล้ว");
+      setError(t("lock.retry"));
       return;
     }
-    setError(`ใส่ผิดหลายครั้ง รอ ${left} วินาทีแล้วลองใหม่`);
+    setError(t("lock.cooling", { s: left }));
   };
   update();
   cooldownTimer = setInterval(update, 250);
@@ -132,7 +132,7 @@ async function verify() {
     fails = 0;
     startCooldown();
   } else {
-    setError(`PIN ไม่ถูกต้อง (เหลือ ${MAX_TRIES - fails} ครั้ง)`);
+    setError(t("lock.wrongPin", { n: MAX_TRIES - fails }));
   }
 }
 
@@ -146,6 +146,16 @@ export function initLock({ onUnlock: unlockCb }) {
   tick();
   setInterval(tick, 1000);
   bindThemeButtons();
+
+  // language switch: re-draw the text this screen builds in code
+  onLangChange(() => {
+    applyI18n($("#lockScreen"));
+    renderUsers();
+    renderKeypad();
+    selectUser(selected?.id ?? null);
+    greet();
+    tick();
+  });
 
   $("#lockUsers").addEventListener("click", (e) => {
     const id = e.target.closest(".user-chip")?.dataset.id;

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#e8772e" />
-  <title>POS — ขายหน้าร้าน / อีเว้นต์</title>
+  <title data-i18n="app.title">POS — ขายหน้าร้าน / อีเว้นต์</title>
   <link rel="preload" href="assets/fonts/LINESeedSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/theme.css" />
@@ -16,57 +16,58 @@
 <body>
   <div class="app" id="app" hidden>
     <!-- ===== left sidebar ===== -->
-    <aside class="sidebar" aria-label="เมนูหลัก">
+    <aside class="sidebar" aria-label="เมนูหลัก" data-i18n-aria="nav.aria">
       <div class="nav-brand" id="brandMark"><img src="assets/logo-mark.png" alt="" /></div>
       <button class="nav-btn" type="button" aria-current="true">
-        <svg viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M16 11h2a2 2 0 0 1 0 4h-2"/></svg>ขาย
+        <svg viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M16 11h2a2 2 0 0 1 0 4h-2"/></svg><span data-i18n="nav.sell">ขาย</span>
       </button>
       <button class="nav-btn" type="button" id="btnQueue">
-        <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>คิววันนี้
+        <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg><span data-i18n="nav.queue">คิววันนี้</span>
       </button>
       <button class="nav-btn" type="button" id="btnReports" data-owner-only>
-        <svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15v-4M12 15V8M17 15v-6"/></svg>รายงาน
+        <svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15v-4M12 15V8M17 15v-6"/></svg><span data-i18n="nav.reports">รายงาน</span>
       </button>
       <button class="nav-btn" type="button" id="btnMenuAdmin" data-edit-only>
-        <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 11h6M9 15h6"/></svg>สินค้า
+        <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 11h6M9 15h6"/></svg><span data-i18n="nav.menu">สินค้า</span>
       </button>
       <div class="nav-spacer"></div>
+      <button class="nav-btn" type="button" id="btnLang" data-lang-btn></button>
       <button class="nav-btn" type="button" id="btnTheme" data-theme-btn></button>
       <button class="nav-btn" type="button" id="btnLock">
-        <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>ล็อกจอ
+        <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span data-i18n="nav.lock">ล็อกจอ</span>
       </button>
     </aside>
 
     <!-- ===== top bar ===== -->
     <header class="topbar">
       <div>
-        <div class="topbar__title" id="shopName">ร้านของเรา</div>
+        <div class="topbar__title" id="shopName" data-i18n="shop.default">ร้านของเรา</div>
         <div class="topbar__sub" id="userLine"></div>
       </div>
 
-      <div class="mode-switch" role="group" aria-label="โหมดการขาย">
-        <button data-scope="store" aria-pressed="true">ขายหน้าร้าน</button>
-        <button data-scope="event" aria-pressed="false">ขายอีเว้นต์</button>
+      <div class="mode-switch" role="group" aria-label="โหมดการขาย" data-i18n-aria="mode.aria">
+        <button data-scope="store" aria-pressed="true" data-i18n="mode.store">ขายหน้าร้าน</button>
+        <button data-scope="event" aria-pressed="false" data-i18n="mode.event">ขายอีเว้นต์</button>
       </div>
 
     </header>
 
     <!-- ===== event bar (shown when scope = event) ===== -->
     <div class="event-bar" id="eventBar" hidden>
-      <span class="chip" id="eventChip">ยังไม่ได้เลือกงาน</span>
-      <select class="field" id="eventSelect" aria-label="เลือกงาน"></select>
-      <button class="btn btn--ghost" id="btnNewEvent">+ เปิดงานใหม่</button>
-      <button class="btn btn--ghost" id="btnCloseEvent">ปิดงานนี้</button>
+      <span class="chip" id="eventChip" data-i18n="event.none">ยังไม่ได้เลือกงาน</span>
+      <select class="field" id="eventSelect" data-i18n-aria="event.select" aria-label="เลือกงาน"></select>
+      <button class="btn btn--ghost" id="btnNewEvent" data-i18n="event.newBtn">+ เปิดงานใหม่</button>
+      <button class="btn btn--ghost" id="btnCloseEvent" data-i18n="event.closeBtn">ปิดงานนี้</button>
     </div>
 
     <!-- ===== menu ===== -->
     <main class="menu" id="menuPane">
-      <nav class="categories" id="categories" aria-label="หมวดเมนู"></nav>
+      <nav class="categories" id="categories" aria-label="หมวดเมนู" data-i18n-aria="menu.categoriesAria"></nav>
       <div class="menu-grid" id="menuGrid"></div>
     </main>
 
     <!-- ===== cart ===== -->
-    <aside class="cart" id="cart" aria-label="ตะกร้า">
+    <aside class="cart" id="cart" aria-label="ตะกร้า" data-i18n-aria="cart.aria">
       <button class="cart__handle" id="cartHandle" type="button">
         <span id="handleCount">ตะกร้า (0)</span>
         <span class="num" id="handleTotal">฿0</span>
@@ -74,22 +75,22 @@
 
       <div class="cart__head">
         <div class="cart__queue">
-          <small>คิวถัดไป</small>
+          <small data-i18n="cart.nextQueue">คิวถัดไป</small>
           <span class="num" id="nextQueue">#1</span>
         </div>
-        <button class="btn btn--ghost" id="btnClear" style="min-height:44px">ล้าง</button>
+        <button class="btn btn--ghost" id="btnClear" style="min-height:44px" data-i18n="cart.clear">ล้าง</button>
       </div>
 
       <div class="cart__lines" id="cartLines"></div>
 
       <div class="cart__foot">
         <div class="totals">
-          <span class="totals__label">ยอดรวม</span>
+          <span class="totals__label" data-i18n="cart.total">ยอดรวม</span>
           <span class="totals__value num" id="cartTotal">฿0</span>
         </div>
         <div class="pay-row">
-          <button class="btn btn--ghost" id="btnPayCash" disabled>💵 เงินสด</button>
-          <button class="btn btn--brand" id="btnPayQR" disabled>📱 QR PromptPay</button>
+          <button class="btn btn--ghost" id="btnPayCash" disabled data-i18n="cart.cash">💵 เงินสด</button>
+          <button class="btn btn--brand" id="btnPayQR" disabled data-i18n="cart.qr">📱 QR PromptPay</button>
         </div>
       </div>
     </aside>
@@ -101,6 +102,7 @@
 
   <!-- ===== PIN lock screen ===== -->
   <section class="lock" id="lockScreen" aria-labelledby="lockTitle">
+    <button class="lock__lang" type="button" id="btnLangLock" data-lang-btn></button>
     <button class="lock__theme" type="button" id="btnThemeLock" data-theme-btn></button>
 
     <div class="lock__card" id="lockCard">
@@ -115,12 +117,12 @@
       <!-- right: who + PIN -->
       <div class="lock__pad">
         <div class="lock__head">
-          <button class="lock__back" type="button" id="lockBack" hidden aria-label="เปลี่ยนผู้ใช้">‹ ผู้ใช้</button>
-          <h1 class="lock__title" id="lockTitle">เลือกผู้ใช้</h1>
+          <button class="lock__back" type="button" id="lockBack" hidden data-i18n="lock.back" data-i18n-aria="lock.backAria">‹ ผู้ใช้</button>
+          <h1 class="lock__title" id="lockTitle" data-i18n="lock.pickUser">เลือกผู้ใช้</h1>
           <p class="lock__sub" id="lockSub"></p>
         </div>
 
-        <div class="user-list" id="lockUsers" role="group" aria-label="เลือกผู้ใช้"></div>
+        <div class="user-list" id="lockUsers" role="group" aria-label="เลือกผู้ใช้" data-i18n-aria="lock.pickUserAria"></div>
 
         <div class="pin-area" id="pinArea" hidden>
           <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
@@ -130,7 +132,7 @@
       </div>
     </div>
 
-    <p class="lock__foot">พิมพ์ตัวเลขจากคีย์บอร์ดได้ · Esc เพื่อเปลี่ยนผู้ใช้</p>
+    <p class="lock__foot" data-i18n="lock.foot">พิมพ์ตัวเลขจากคีย์บอร์ดได้ · Esc เพื่อเปลี่ยนผู้ใช้</p>
   </section>
 
   <!-- ===== generic modal host ===== -->

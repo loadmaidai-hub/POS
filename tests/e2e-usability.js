@@ -67,7 +67,7 @@ const txt = (p, sel) => p.evaluate((s) => document.querySelector(s)?.textContent
   log('ownerSeesRefundBtn', await p.evaluate(() => !!document.querySelector('[data-refund]')));
   await p.click('[data-refund]'); await p.waitForTimeout(150);
   log('refundDialogOpens', await p.evaluate(() => !!document.getElementById('cancelForm')));
-  await p.click('input[name="reason"][value="อื่นๆ"]'); await p.waitForTimeout(100);
+  await p.click('input[name="reason"][value="reason.other"]'); await p.waitForTimeout(100);
   await p.click('#cancelForm button[type="submit"]'); await p.waitForTimeout(150);
   log('refundNeedsText', await txt(p, '#cancelErr'));
   await p.fill('#reasonOther', 'ทดสอบคืนเงิน');
@@ -93,6 +93,17 @@ const txt = (p, sel) => p.evaluate((s) => document.querySelector(s)?.textContent
     });
     return out;
   });
+
+  // --- language switch: Thai → English → Italiano → Thai (sidebar button)
+  log('langDefault', await p.evaluate(() => document.documentElement.lang));
+  await p.click('#btnLang'); await p.waitForTimeout(150);
+  log('langEnSell', await txt(p, '[data-i18n="nav.sell"]'));
+  log('langEnCashBtn', await txt(p, '#btnPayCash'));
+  await p.click('#btnLang'); await p.waitForTimeout(150);
+  log('langItSell', await txt(p, '[data-i18n="nav.sell"]'));
+  log('langItQueueTitle', await p.evaluate(() => document.documentElement.lang));
+  await p.click('#btnLang'); await p.waitForTimeout(150);
+  log('langBackToThai', await txt(p, '[data-i18n="nav.sell"]'));
 
   // --- reports: default today, presets, custom range, refund shown
   await p.click('#btnReports'); await p.waitForTimeout(300);

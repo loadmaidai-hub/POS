@@ -559,3 +559,14 @@ button { touch-action: manipulation; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .lock__logo-wrap img { filter: brightness(2.1) contrast(1.05); }
 }
+
+/* language switch: sits left of the theme switch on the lock screen */
+.lock__lang {
+  position: fixed; top: 16px; right: 136px; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 40px; padding: 0 14px;
+  border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line);
+  font: inherit; font-size: 13px; font-weight: 800; letter-spacing: .04em; color: var(--ink-700); cursor: pointer;
+}
+.lock__lang:hover { border-color: var(--accent); }
+/* sidebar: the language button is text-only */
+#btnLang { font-weight: 800; font-size: 13px; letter-spacing: .04em; color: var(--ink-700); }
