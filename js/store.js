@@ -6,6 +6,8 @@
    Realtime). The rest of the app does not need to change.
    ========================================================== */
 
+import { MENU, fmtQueue } from "./config.js";
+
 const KEY = "pos.v1";
 const channel = "BroadcastChannel" in window ? new BroadcastChannel("pos.v1") : null;
 const listeners = new Set();
@@ -108,7 +110,7 @@ export const store = {
         ...order,
       };
       s.orders.push(o);
-      s.audit.push({ t: Date.now(), by, action: "place_order", detail: `#${o.queue} ${o.total}฿` });
+      s.audit.push({ t: Date.now(), by, action: "place_order", detail: `${fmtQueue(o.queue)} ${o.total}฿` });
     }, v);
   },
   markPaid(orderId, method, by) {
@@ -116,7 +118,7 @@ export const store = {
       const o = s.orders.find((x) => x.id === orderId);
       if (!o || o.status !== "unpaid") return;
       Object.assign(o, { status: "paid", payMethod: method, paidBy: by, paidAt: Date.now() });
-      s.audit.push({ t: Date.now(), by, action: "mark_paid", detail: `#${o.queue} ${method}` });
+      s.audit.push({ t: Date.now(), by, action: "mark_paid", detail: `${fmtQueue(o.queue)} ${method}` });
     });
   },
   setStatus(orderId, status, by) {
@@ -125,12 +127,42 @@ export const store = {
       if (o) o.status = status;
     });
   },
+  /* Cancel an UNPAID order (no money changed hands). */
   voidOrder(orderId, by, reason) {
     return commit((s) => {
       const o = s.orders.find((x) => x.id === orderId);
-      if (!o) return;
-      o.status = "void";
-      s.audit.push({ t: Date.now(), by, action: "void_order", detail: `#${o.queue} ${reason}` });
+      if (!o || o.status !== "unpaid") return;
+      Object.assign(o, { status: "void", voidReason: reason, voidBy: by, voidedAt: Date.now() });
+      s.audit.push({ t: Date.now(), by, action: "void_order", detail: `${fmtQueue(o.queue)} · ${reason}` });
+    });
+  },
+  /* Refund a PAID order. Money is returned, so the order drops out of revenue.
+     Caller must check auth.can("refund"). */
+  refundOrder(orderId, by, reason) {
+    return commit((s) => {
+      const o = s.orders.find((x) => x.id === orderId);
+      if (!o || !["paid", "making", "ready", "served"].includes(o.status)) return;
+      Object.assign(o, { status: "refunded", refundReason: reason, refundBy: by, refundedAt: Date.now() });
+      s.audit.push({ t: Date.now(), by, action: "refund_order", detail: `${fmtQueue(o.queue)} ${o.total}฿ · ${reason}` });
+    });
+  },
+
+  /* ---- menu (products) — owner & admin only; UI enforces, see auth.can("editMenu") ---- */
+  upsertMenuItem(item, by) {
+    return commit((s) => {
+      if (!s.menu) s.menu = structuredClone(MENU);
+      const i = s.menu.findIndex((x) => x.id === item.id);
+      if (i >= 0) s.menu[i] = { ...s.menu[i], ...item };
+      else s.menu.push(item);
+      s.audit.push({ t: Date.now(), by, action: i >= 0 ? "edit_menu" : "add_menu", detail: item.name });
+    });
+  },
+  deleteMenuItem(id, by) {
+    return commit((s) => {
+      if (!s.menu) s.menu = structuredClone(MENU);
+      const it = s.menu.find((x) => x.id === id);
+      s.menu = s.menu.filter((x) => x.id !== id);
+      s.audit.push({ t: Date.now(), by, action: "delete_menu", detail: it?.name ?? id });
     });
   },
 

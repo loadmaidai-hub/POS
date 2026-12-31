@@ -5,6 +5,12 @@
    going live (see README).
    ========================================================== */
 
+/* Queue label shown to customers: ILL01, ILL02, … (prefix + 2-digit number) */
+export const QUEUE_PREFIX = "ILL";
+export function fmtQueue(n) {
+  return QUEUE_PREFIX + String(n).padStart(2, "0");
+}
+
 export const SHOP = {
   name: "Il Tiramisù",         // shown in the top bar and receipts
   subtitle: "Coffee & Patisserie",
@@ -53,9 +59,10 @@ export const STAFF = [
 /* Role permissions — the single place to change who can do what */
 /* Roles, highest to lowest: admin > owner (เจ้าของร้าน) > staff */
 export const PERMISSIONS = {
-  admin: { sell: true, refund: true, editMenu: true, viewReports: true, closeDay: true, manageStaff: true, manageAdmins: true, viewAudit: true },
-  owner: { sell: true, refund: true, editMenu: true, viewReports: true, closeDay: true, manageStaff: true, manageAdmins: false, viewAudit: false },
-  staff: { sell: true, refund: false, editMenu: false, viewReports: false, closeDay: true, manageStaff: false, manageAdmins: false, viewAudit: false },
+  admin: { sell: true, manageEvents: true, voidUnpaid: true, refund: true, editMenu: true, viewReports: true, closeDay: true, manageStaff: true, manageAdmins: true, viewAudit: true },
+  owner: { sell: true, manageEvents: true, voidUnpaid: true, refund: true, editMenu: true, viewReports: true, closeDay: true, manageStaff: true, manageAdmins: false, viewAudit: false },
+  // staff: can open/close events and cancel unpaid orders, but cannot refund paid orders or see money reports
+  staff: { sell: true, manageEvents: true, voidUnpaid: true, refund: false, editMenu: false, viewReports: false, closeDay: true, manageStaff: false, manageAdmins: false, viewAudit: false },
 };
 
 export const AUTO_LOCK_MS = 3 * 60 * 1000; // lock the screen after 3 min idle

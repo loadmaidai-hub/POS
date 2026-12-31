@@ -5,6 +5,7 @@
    ========================================================== */
 
 import { store, dayRange } from "./store.js";
+import { fmtQueue } from "./config.js";
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -21,7 +22,7 @@ function render() {
 
   const card = (o, cls, label) => `
     <div class="queue-card ${cls}">
-      <div class="queue-card__no num">${o.queue}</div>
+      <div class="queue-card__no num">${fmtQueue(o.queue)}</div>
       <div class="queue-card__label">${esc(label)}</div>
     </div>`;
 

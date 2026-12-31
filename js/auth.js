@@ -37,9 +37,10 @@ export const auth = {
     return current ? !!PERMISSIONS[current.role]?.[action] : false;
   },
   /* Returns the staff record on success, or null. */
-  async login(pin) {
+  /* userId: the person picked on the lock screen; the PIN must belong to them */
+  async login(pin, userId) {
     const hash = await sha256Hex(pin);
-    const match = STAFF.find((s) => s.pinHash === hash);
+    const match = STAFF.find((s) => s.pinHash === hash && (!userId || s.id === userId));
     if (!match) return null;
     current = { id: match.id, name: match.name, role: match.role };
     resetIdle();

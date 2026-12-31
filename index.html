@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="icon" href="assets/logo-mark.png" />
+  <script src="js/theme-init.js"></script>
   <!-- QR renderer (vendor it into /js if you prefer no CDN) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 </head>
@@ -26,7 +27,11 @@
       <button class="nav-btn" type="button" id="btnReports" data-owner-only>
         <svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15v-4M12 15V8M17 15v-6"/></svg>รายงาน
       </button>
+      <button class="nav-btn" type="button" id="btnMenuAdmin" data-edit-only>
+        <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 11h6M9 15h6"/></svg>สินค้า
+      </button>
       <div class="nav-spacer"></div>
+      <button class="nav-btn" type="button" id="btnTheme" data-theme-btn></button>
       <button class="nav-btn" type="button" id="btnLock">
         <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>ล็อกจอ
       </button>
@@ -50,8 +55,8 @@
     <div class="event-bar" id="eventBar" hidden>
       <span class="chip" id="eventChip">ยังไม่ได้เลือกงาน</span>
       <select class="field" id="eventSelect" aria-label="เลือกงาน"></select>
-      <button class="btn btn--ghost" id="btnNewEvent" data-owner-only>+ สร้างงานใหม่</button>
-      <button class="btn btn--ghost" id="btnCloseEvent" data-owner-only>ปิดงานนี้</button>
+      <button class="btn btn--ghost" id="btnNewEvent">+ เปิดงานใหม่</button>
+      <button class="btn btn--ghost" id="btnCloseEvent">ปิดงานนี้</button>
     </div>
 
     <!-- ===== menu ===== -->
@@ -96,16 +101,36 @@
 
   <!-- ===== PIN lock screen ===== -->
   <section class="lock" id="lockScreen" aria-labelledby="lockTitle">
-    <div class="lock__steam" aria-hidden="true"><i></i><i></i><i></i></div>
+    <button class="lock__theme" type="button" id="btnThemeLock" data-theme-btn></button>
+
     <div class="lock__card" id="lockCard">
-      <img class="lock__logo" src="assets/logo-full.png" alt="Il Tiramisù Coffee & Patisserie" />
-      <p class="lock__greet" id="greet">สวัสดี</p>
-      <h1 class="lock__title" id="lockTitle">ใส่รหัส PIN เพื่อเริ่มขาย</h1>
-      <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
-      <div class="error" id="pinError" aria-live="polite"></div>
-      <div class="keypad" id="keypad"></div>
+      <!-- left: brand, time, hint -->
+      <aside class="lock__brand">
+        <div class="lock__logo-wrap"><img src="assets/logo-full.png" alt="Il Tiramisù Coffee & Patisserie" /></div>
+        <p class="lock__greet" id="greet">สวัสดี</p>
+        <p class="lock__clock num" id="lockClock"></p>
+        <p class="lock__date" id="lockDate"></p>
+      </aside>
+
+      <!-- right: who + PIN -->
+      <div class="lock__pad">
+        <div class="lock__head">
+          <button class="lock__back" type="button" id="lockBack" hidden aria-label="เปลี่ยนผู้ใช้">‹ ผู้ใช้</button>
+          <h1 class="lock__title" id="lockTitle">เลือกผู้ใช้</h1>
+          <p class="lock__sub" id="lockSub"></p>
+        </div>
+
+        <div class="user-list" id="lockUsers" role="group" aria-label="เลือกผู้ใช้"></div>
+
+        <div class="pin-area" id="pinArea" hidden>
+          <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+          <div class="error" id="pinError" aria-live="polite"></div>
+          <div class="keypad" id="keypad"></div>
+        </div>
+      </div>
     </div>
-    <p class="lock__foot">พิมพ์ตัวเลขจากคีย์บอร์ดหรือกดบนหน้าจอได้</p>
+
+    <p class="lock__foot">พิมพ์ตัวเลขจากคีย์บอร์ดได้ · Esc เพื่อเปลี่ยนผู้ใช้</p>
   </section>
 
   <!-- ===== generic modal host ===== -->
