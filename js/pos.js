@@ -2,7 +2,7 @@
    POS — main screen controller (sell, queue, pay, reports)
    ========================================================== */
 
-import { SHOP, CATEGORIES, MENU, fmtQueue } from "./config.js";
+import { SHOP, CATEGORIES, MENU, fmtQueue, STAMP_RULE } from "./config.js";
 import { auth } from "./auth.js";
 import { store, dayRange } from "./store.js";
 import { promptPayPayload } from "./promptpay.js";
@@ -19,6 +19,7 @@ const catLabel = (c) => pickField(c, "label");
 /* ---------- ui state (not persisted) ---------- */
 const ui = {
   orderType: "dine",  // dine | takeaway | delivery — applies to the next bill only
+  customerPhone: "",  // optional, for stamps — applies to the next bill only
   category: CATEGORIES[0].id,
   cart: [],           // { key, id, name, price, qty, option }
   scopeFromStore: "store",
@@ -70,7 +71,7 @@ function applyRoleVisibility() {
 }
 
 $("#btnLock").onclick = () => auth.lock();
-$("#btnMenuAdmin").onclick = () => openMenuManager();
+$("#btnMenuAdmin").onclick = () => openMenuPage();
 
 /* ==========================================================
    SCOPE (store / event) + EVENT BAR
@@ -221,16 +222,18 @@ $("#menuGrid").addEventListener("click", (e) => {
   else addToCart(item, null);
 });
 
+const optDelta = (item, o) => Number(item.optionPrices?.[o] ?? 0);
+
 function openOptions(item) {
   openModal(`
     <div class="sheet">
       <h2>${esc(itemName(item))}</h2>
       <div style="display:grid;gap:12px">
-        ${item.options.map((o) => `<button class="btn btn--ghost btn--block" data-opt="${esc(o)}">${esc(optionLabel(o))}</button>`).join("")}
+        ${item.options.map((o) => `<button class="btn btn--ghost btn--block" data-opt="${esc(o)}">${esc(optionLabel(o))}${optDelta(item, o) ? ` <span class="num">+${money(optDelta(item, o))}</span>` : ""}</button>`).join("")}
       </div>
     </div>`, {
     onMount(m) {
-      $$("[data-opt]", m).forEach((b) => (b.onclick = () => { addToCart(item, b.dataset.opt); closeModal(); }));
+      $$("[data-opt]", m).forEach((b) => (b.onclick = () => { addToCart(item, b.dataset.opt, optDelta(item, b.dataset.opt)); closeModal(); }));
     },
   });
 }
@@ -238,11 +241,11 @@ function openOptions(item) {
 /* ==========================================================
    CART
    ========================================================== */
-function addToCart(item, option) {
+function addToCart(item, option, delta = 0) {
   const key = item.id + "|" + (option ?? "");
   const line = ui.cart.find((l) => l.key === key);
   if (line) line.qty += 1;
-  else ui.cart.push({ key, id: item.id, name: itemName(item), price: item.price, qty: 1, option });
+  else ui.cart.push({ key, id: item.id, name: itemName(item), price: item.price + delta, qty: 1, option });
   renderCart();
 }
 function changeQty(key, delta) {
@@ -261,6 +264,7 @@ $("#cartLines").addEventListener("click", (e) => {
 });
 
 function renderCart() {
+  renderStampPreview();
   const lines = $("#cartLines");
   if (!ui.cart.length) {
     lines.innerHTML = `<div class="empty"><div><div style="font-size:40px">🛒</div><p>${t("menu.tapHint")}</p></div></div>`;
@@ -327,11 +331,14 @@ $("#cartHandle").onclick = () => $("#cart").classList.toggle("is-open");
    ========================================================== */
 function createOrder() {
   const scope = currentScope();
-  const orderLines = ui.cart.map((l) => ({ name: l.name, option: l.option, price: l.price, qty: l.qty }));
+  const orderLines = ui.cart.map((l) => ({ id: l.id, name: l.name, option: l.option, price: l.price, qty: l.qty }));
   const total = cartTotal();
-  const ok = store.placeOrder({ lines: orderLines, total, orderType: ui.orderType }, auth.actor());
+  const phone = ui.customerPhone || null;
+  const ok = store.placeOrder({ lines: orderLines, total, orderType: ui.orderType, customerPhone: phone }, auth.actor());
   if (!ok) { toast(t("toast.staleReload")); return null; }
   ui.orderType = "dine";
+  ui.customerPhone = "";
+  $("#custPhone").value = "";
   syncOrderType();
   const s = store.get();
   const order = s.orders.filter((o) => o.scope === scope).at(-1);
@@ -952,42 +959,397 @@ $("#btnBills").onclick = () => openBills();
    ========================================================== */
 function currentMenu() { return store.get().menu ?? MENU; }
 
-function openMenuManager() {
-  if (!auth.can("editMenu")) return toast(t("perm.denied"));
-  const list = currentMenu();
-  const rows = CATEGORIES.map((c) => {
-    const items = list.filter((m) => m.cat === c.id);
-    return `
-      <h3 style="margin:20px 0 6px;font-size:var(--fs-md)">${esc(catLabel(c))} <span style="color:var(--ink-500);font-weight:700">· ${items.length}</span></h3>
-      ${items.length ? items.map((m) => `
-        <div class="mgr-row">
-          <span class="mgr-emoji">${esc(m.emoji ?? "")}</span>
-          <div>
-            <div class="line__name">${esc(itemName(m))} ${m.active === false ? `<span class="item__badge">${t("mgr.hidden")}</span>` : ""}</div>
-            <div class="line__note">${money(m.price)}${m.options?.length ? " · " + esc(m.options.map(optionLabel).join(", ")) : ""}</div>
-          </div>
-          <button class="btn btn--ghost" data-edit="${m.id}" style="min-height:44px">${t("mgr.edit")}</button>
-        </div>`).join("") : `<p style="color:var(--ink-500);margin:4px 0">${t("menu.empty")}</p>`}`;
-  }).join("");
+/* ==========================================================
+   OVERVIEW — today at a glance (owner)
+   ========================================================== */
+function openOverview() {
+  if (!auth.can("viewReports")) return toast(t("perm.ownerOnly"));
+  ["#app", "#reports", "#bills", "#menuPage"].forEach((id) => ($(id).hidden = true));
+  $("#overview").hidden = false;
+  renderOverview();
+}
 
-  openModal(`
-    <div class="sheet sheet--wide">
-      <div style="display:flex;align-items:center;gap:12px">
-        <h2 style="margin:0">${t("mgr.title")}</h2>
-        <button class="btn btn--brand" id="mgrAdd" style="margin-left:auto">${t("mgr.add")}</button>
+function renderOverview() {
+  const today = todayIso();
+  const start = dayStart(today), end = dayStart(addDays(today, 1));
+  const s = store.get();
+  const todays = s.orders.filter((o) => o.status !== "void" && o.createdAt >= start && o.createdAt < end);
+  const sum = summarize(todays);
+  const soldCups = sum.items.reduce((n, i) => n + i.qty, 0);
+  const pending = todays.filter((o) => o.status === "unpaid").length;
+  const hidden = currentMenu().filter((m) => m.active === false).length;
+
+  const hours = Array.from({ length: 15 }, (_, i) => i + 8);   // 08:00 – 22:00
+  const hourly = hours.map((h) => ({
+    h,
+    n: sum.count ? todays.filter((o) => PAID.includes(o.status) && new Date(o.createdAt).getHours() === h).length : 0,
+  }));
+  const maxH = Math.max(1, ...hourly.map((x) => x.n));
+  const top = sum.items.slice(0, 5);
+  const maxTop = Math.max(1, ...top.map((i) => i.sum));
+  const todo = [];
+  if (pending) todo.push({ text: t("ov.todoPending", { n: pending }), go: "sell" });
+  if (hidden) todo.push({ text: t("ov.todoHidden", { n: hidden }), go: "menu" });
+
+  $("#overview").innerHTML = `
+    <div class="rep-head">
+      <button class="btn btn--ghost" id="ovBack">${t("bills.back")}</button>
+      <div>
+        <h1 class="rep-title">${t("ov.title")}</h1>
+        <p class="rep-sub">${esc(fmtDay(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))} · ${esc(SHOP.name)}</p>
       </div>
-      <div>${rows}</div>
-      <button class="btn btn--ghost btn--block" data-close>${t("common.close")}</button>
-    </div>`, {
+    </div>
+
+    <div class="kpis">
+      <div class="kpi kpi--hero">
+        <div class="kpi__label">${t("ov.sold")}</div>
+        <div class="kpi__value num">${soldCups} <small>${t("rep.cups")}</small></div>
+        <div class="kpi__sub">${sum.count} ${t("ov.bills")}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">${t("ov.sales")}</div>
+        <div class="kpi__value num">${money(sum.revenue)}</div>
+        <div class="kpi__sub num">${t("ov.split", { cash: money(sum.byMethod.cash), qr: money(sum.byMethod.promptpay) })}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">${t("ov.avg")}</div>
+        <div class="kpi__value num">${money(sum.avg)}</div>
+      </div>
+      <div class="kpi ${sum.refundCount ? "kpi--warn" : ""}">
+        <div class="kpi__label">${t("ov.cancel")}</div>
+        <div class="kpi__value num">${sum.refundCount}</div>
+        <div class="kpi__sub num">${money(sum.refundTotal)}</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h3>${t("ov.byHour")}</h3>
+        ${sum.count ? `<div class="bars bars--hour" role="img" aria-label="${t("ov.byHour")}">
+          ${hourly.map((x) => `<div class="bars__col" title="${String(x.h).padStart(2, "0")}:00 — ${x.n}">
+            <div class="bars__bar"><i style="height:${pct(x.n, maxH)}%"></i></div>
+            <span class="bars__lbl num">${x.h}</span></div>`).join("")}
+        </div>` : `<p class="muted">${t("ov.noSales")}</p>`}
+      </section>
+      <section class="card">
+        <h3>${t("ov.top")}</h3>
+        ${top.length ? `<ol class="rank">
+          ${top.map((i) => `<li>
+            <div class="rank__top"><span>${esc(i.name)}</span><b class="num">${money(i.sum)}</b></div>
+            <div class="row-bar"><i style="width:${pct(i.sum, maxTop)}%"></i></div>
+            <div class="muted num">${t("rep.pieces", { n: i.qty })}</div></li>`).join("")}
+        </ol>` : `<p class="muted">${t("ov.noSales")}</p>`}
+      </section>
+    </div>
+
+    <section class="card">
+      <h3>${t("ov.todo")}</h3>
+      ${todo.length ? `<ul class="todo">
+        ${todo.map((x) => `<li><button type="button" class="todo__btn" data-go="${x.go}"><span>${esc(x.text)}</span><span aria-hidden="true">›</span></button></li>`).join("")}
+      </ul>` : `<p class="muted">${t("ov.allDone")}</p>`}
+    </section>
+  `;
+
+  $("#ovBack").onclick = () => {
+    $("#overview").hidden = true;
+    $("#app").hidden = false;
+  };
+  $$("[data-go]", $("#overview")).forEach((b) => (b.onclick = () => {
+    if (b.dataset.go === "menu") return openMenuPage();
+    $("#overview").hidden = true;
+    $("#app").hidden = false;
+  }));
+}
+
+$("#btnOverview").onclick = () => openOverview();
+
+/* ==========================================================
+   MENU FORM HELPERS — "เย็น +5, ร้อน" and "นมสด:200, กาแฟ:18"
+   ========================================================== */
+function parseOptions(str) {
+  const options = [];
+  const optionPrices = {};
+  str.split(",").map((s) => s.trim()).filter(Boolean).forEach((tok) => {
+    const m = tok.match(/^(.*?)\s*\+\s*(\d+)$/);
+    const name = m ? m[1].trim() : tok;
+    if (!name) return;
+    options.push(name);
+    if (m && Number(m[2]) > 0) optionPrices[name] = Number(m[2]);
+  });
+  return { options, optionPrices };
+}
+const optionsText = (v) => (v.options ?? []).map((o) => (optDelta(v, o) ? `${o} +${optDelta(v, o)}` : o)).join(", ");
+
+const findStockByName = (name) => {
+  const k = name.trim().toLowerCase();
+  return store.get().stock.find((x) => x.name.trim().toLowerCase() === k);
+};
+const stockUseText = (v) => Object.entries(v.stockUse ?? {})
+  .map(([sid, amt]) => `${store.get().stock.find((x) => x.id === sid)?.name ?? "?"}:${amt}`).join(", ");
+
+/* returns { stockId: amount } or null (and shows the error in the form) */
+function parseStockUse(str, m) {
+  const out = {};
+  const toks = str.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const tok of toks) {
+    const mm = tok.match(/^(.+?)\s*:\s*(\d+(?:\.\d+)?)$/);
+    const it = mm && findStockByName(mm[1]);
+    if (!mm || !it) {
+      $("#itemErr", m).textContent = mm ? t("mgr.errStock", { name: mm[1].trim() }) : t("mgr.errStockFormat");
+      return null;
+    }
+    out[it.id] = Number(mm[2]);
+  }
+  return out;
+}
+
+/* ==========================================================
+   STOCK (ของในแก้ว) — owner
+   ========================================================== */
+const ALL_PAGES = ["#app", "#reports", "#bills", "#menuPage", "#overview", "#stockPage", "#customersPage"];
+function showOnly(id) { ALL_PAGES.forEach((p) => ($(p).hidden = p !== id)); }
+const isLow = (it) => it.qty <= (it.lowAt ?? 0);
+
+function openStockPage() {
+  if (!auth.can("viewReports")) return toast(t("perm.ownerOnly"));
+  showOnly("#stockPage");
+  renderStockPage();
+}
+
+function renderStockPage() {
+  const list = store.get().stock;
+  const low = list.filter(isLow).length;
+  $("#stockPage").innerHTML = `
+    <div class="rep-head">
+      <button class="btn btn--ghost" id="stockBack">${t("bills.back")}</button>
+      <div>
+        <h1 class="rep-title">${t("stock.title")}</h1>
+        <p class="rep-sub">${esc(t("stock.sub", { n: list.length, l: low }))}</p>
+      </div>
+      <button class="btn btn--brand" id="stockAdd" style="margin-left:auto">${t("stock.add")}</button>
+    </div>
+    <section class="card menu-list">
+      ${list.length ? list.map((it) => `
+        <div class="mrow ${isLow(it) ? "is-low" : ""}">
+          <span class="mrow__emoji" aria-hidden="true">📦</span>
+          <div class="mrow__main">
+            <div class="mrow__name">${esc(it.name)} ${isLow(it) ? `<span class="mrow__tag mrow__tag--warn">${t("stock.low")}</span>` : ""}</div>
+            <div class="mrow__meta num">${t("stock.lowAtMeta", { n: it.lowAt ?? 0, unit: esc(it.unit ?? "") })}</div>
+          </div>
+          <span class="mrow__price num">${it.qty} ${esc(it.unit ?? "")}</span>
+          <button class="btn btn--ghost mrow__edit" type="button" data-recv="${it.id}">${t("stock.receive")}</button>
+          <button class="btn btn--ghost mrow__edit" type="button" data-sedit="${it.id}">${t("mgr.edit")}</button>
+        </div>`).join("") : `<p class="muted bills-none">${t("stock.none")}</p>`}
+    </section>`;
+
+  $("#stockBack").onclick = () => showOnly("#app");
+  $("#stockAdd").onclick = () => openStockForm(null);
+  $$("[data-recv]", $("#stockPage")).forEach((b) => (b.onclick = () => openReceive(list.find((x) => x.id === b.dataset.recv))));
+  $$("[data-sedit]", $("#stockPage")).forEach((b) => (b.onclick = () => openStockForm(list.find((x) => x.id === b.dataset.sedit))));
+}
+
+function openStockForm(item) {
+  const v = item ?? { name: "", unit: "", qty: 0, lowAt: 0 };
+  openModal(`
+    <form class="sheet" id="stockForm">
+      <h2 style="margin:0">${t(item ? "stock.editTitle" : "stock.newTitle")}</h2>
+      <label>${t("stock.name")}<input class="field" name="name" required value="${esc(v.name)}" /></label>
+      <label>${t("stock.unit")}<input class="field" name="unit" value="${esc(v.unit ?? "")}" /></label>
+      <label>${t("stock.qty")}<input class="field num" name="qty" inputmode="decimal" value="${v.qty ?? 0}" /></label>
+      <label>${t("stock.lowAt")}<input class="field num" name="lowAt" inputmode="decimal" value="${v.lowAt ?? 0}" /></label>
+      <div class="error" id="stockErr"></div>
+      <div class="pay-row">
+        ${item ? `<button type="button" class="btn btn--ghost" id="stockDel" style="color:var(--danger)">${t("stock.delete")}</button>` : `<button type="button" class="btn btn--ghost" data-close>${t("common.cancel")}</button>`}
+        <button class="btn btn--brand" type="submit">${t("stock.save")}</button>
+      </div>
+    </form>`, {
     onMount(m) {
-      m.querySelector("[data-close]").onclick = closeModal;
-      m.querySelector("#mgrAdd").onclick = () => openItemForm(null);
-      $$("[data-edit]", m).forEach((b) => (b.onclick = () => {
-        const item = currentMenu().find((x) => x.id === b.dataset.edit);
-        if (item) openItemForm(item);
-      }));
+      $("#stockForm", m).onsubmit = (e) => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        const name = String(f.get("name") ?? "").trim();
+        const qty = Number(f.get("qty"));
+        const lowAt = Number(f.get("lowAt"));
+        if (!name) return ($("#stockErr", m).textContent = t("mgr.errName"));
+        if (!Number.isFinite(qty) || qty < 0 || !Number.isFinite(lowAt) || lowAt < 0) return ($("#stockErr", m).textContent = t("mgr.errPrice"));
+        store.upsertStock({ id: v.id ?? "s" + Date.now().toString(36), name, unit: String(f.get("unit") ?? "").trim(), qty, lowAt }, auth.actor());
+        closeModal();
+        renderStockPage();
+      };
+      const del = $("#stockDel", m);
+      if (del) del.onclick = () => {
+        store.deleteStock(v.id, auth.actor());
+        closeModal();
+        renderStockPage();
+      };
     },
   });
+}
+
+function openReceive(item) {
+  openModal(`
+    <form class="sheet" id="recvForm">
+      <h2 style="margin:0">${t("stock.recvTitle", { name: esc(item.name) })}</h2>
+      <label>${t("stock.amount")} (${esc(item.unit ?? "")})<input class="field num" name="amount" inputmode="decimal" autofocus /></label>
+      <div class="error" id="recvErr"></div>
+      <div class="pay-row">
+        <button type="button" class="btn btn--ghost" data-close>${t("common.cancel")}</button>
+        <button class="btn btn--brand" type="submit">${t("stock.save")}</button>
+      </div>
+    </form>`, {
+    onMount(m) {
+      $("#recvForm", m).onsubmit = (e) => {
+        e.preventDefault();
+        const amt = Number(new FormData(e.target).get("amount"));
+        if (!(amt > 0)) return ($("#recvErr", m).textContent = t("stock.errAmount"));
+        store.receiveStock(item.id, amt, auth.actor());
+        closeModal();
+        renderStockPage();
+      };
+    },
+  });
+}
+
+/* ==========================================================
+   CUSTOMERS & STAMPS (ลูกค้า) — owner
+   ========================================================== */
+function openCustomersPage() {
+  if (!auth.can("viewReports")) return toast(t("perm.ownerOnly"));
+  showOnly("#customersPage");
+  renderCustomersPage();
+}
+
+function renderCustomersPage() {
+  const { rewardAt, perCup } = STAMP_RULE;
+  const list = Object.values(store.get().customers).sort((a, b) => b.stamps - a.stamps || b.visits - a.visits);
+  const ready = list.filter((c) => c.stamps >= rewardAt).length;
+  $("#customersPage").innerHTML = `
+    <div class="rep-head">
+      <button class="btn btn--ghost" id="custBack">${t("bills.back")}</button>
+      <div>
+        <h1 class="rep-title">${t("cust.title")}</h1>
+        <p class="rep-sub">${esc(t("cust.sub", { n: list.length, r: ready }))}</p>
+      </div>
+    </div>
+    <p class="muted" style="margin:-8px 0 16px">${esc(t("cust.rule", { per: perCup, max: rewardAt }))}</p>
+    <section class="card menu-list">
+      ${list.length ? list.map((c) => `
+        <div class="mrow">
+          <span class="mrow__emoji" aria-hidden="true">👤</span>
+          <div class="mrow__main">
+            <div class="mrow__name num">${esc(c.phone)}</div>
+            <div class="mrow__meta">${esc(t("cust.visits", { n: c.visits }))}</div>
+          </div>
+          <div class="stamp-dots" aria-label="${c.stamps}/${rewardAt}">
+            ${Array.from({ length: rewardAt }, (_, i) => `<i class="${i < c.stamps ? "on" : ""}"></i>`).join("")}
+            <span class="num">${c.stamps}/${rewardAt}</span>
+          </div>
+          <button class="btn ${c.stamps >= rewardAt ? "btn--brand" : "btn--ghost"} mrow__edit" type="button" data-redeem="${esc(c.phone)}" ${c.stamps >= rewardAt ? "" : "disabled"}>${t("cust.redeem")}</button>
+        </div>`).join("") : `<p class="muted bills-none">${t("cust.none")}</p>`}
+    </section>`;
+
+  $("#custBack").onclick = () => showOnly("#app");
+  $$("[data-redeem]", $("#customersPage")).forEach((b) => (b.onclick = () => {
+    store.redeemReward(b.dataset.redeem, auth.actor());
+    toast(t("cust.redeemed"));
+    renderCustomersPage();
+  }));
+}
+
+$("#btnStock").onclick = () => openStockPage();
+$("#btnCustomers").onclick = () => openCustomersPage();
+
+/* phone field on the bill: digits only, shows the stamp preview */
+$("#custPhone").oninput = (e) => {
+  ui.customerPhone = e.target.value.replace(/\D/g, "");
+  e.target.value = ui.customerPhone;
+  renderCart();
+};
+
+function renderStampPreview() {
+  const el = $("#custStamp");
+  if (!el) return;
+  const { rewardAt, perCup } = STAMP_RULE;
+  if (ui.customerPhone.length < 9 || !ui.cart.length) { el.textContent = ""; return; }
+  const have = store.get().customers[ui.customerPhone]?.stamps ?? 0;
+  const add = cartCount() * perCup;
+  el.textContent = t("cust.stampNow", { have, max: rewardAt, add });
+}
+
+/* Product list page: category filter, on/off sale switch, edit */
+const menuPage = { cat: "all" };
+
+function openMenuPage() {
+  if (!auth.can("editMenu")) return toast(t("perm.denied"));
+  $("#app").hidden = true;
+  $("#reports").hidden = true;
+  $("#bills").hidden = true;
+  $("#menuPage").hidden = false;
+  renderMenuPage();
+}
+
+function afterMenuChange() {
+  closeModal();
+  if (!$("#menuPage").hidden) renderMenuPage();
+}
+
+function renderMenuPage() {
+  const list = currentMenu();
+  const onCount = list.filter((m) => m.active !== false).length;
+  const shown = list.filter((m) => menuPage.cat === "all" || m.cat === menuPage.cat);
+  const chips = [{ id: "all", label: t("menuPage.all"), n: list.length }]
+    .concat(CATEGORIES.map((c) => ({ id: c.id, label: catLabel(c), n: list.filter((m) => m.cat === c.id).length })));
+
+  $("#menuPage").innerHTML = `
+    <div class="rep-head">
+      <button class="btn btn--ghost" id="menuBack">${t("bills.back")}</button>
+      <div>
+        <h1 class="rep-title">${t("nav.menu")}</h1>
+        <p class="rep-sub">${esc(t("menuPage.sub", { n: list.length, m: onCount }))}</p>
+      </div>
+      <button class="btn btn--brand" id="menuAdd" style="margin-left:auto">${t("mgr.add")}</button>
+    </div>
+
+    <div class="seg seg--chips" role="group">
+      ${chips.map((c) => `<button type="button" data-mcat="${c.id}" aria-pressed="${menuPage.cat === c.id}">${esc(c.label)} <span class="num">${c.n}</span></button>`).join("")}
+    </div>
+
+    <section class="card menu-list">
+      ${shown.length ? shown.map((m) => `
+        <div class="mrow ${m.active === false ? "is-off" : ""}">
+          <span class="mrow__emoji" aria-hidden="true">${esc(m.emoji ?? "")}</span>
+          <div class="mrow__main">
+            <div class="mrow__name">${esc(itemName(m))} ${m.badge ? `<span class="mrow__tag">${esc(pickField(m, "badge"))}</span>` : ""}</div>
+            <div class="mrow__meta">${esc(catLabel(CATEGORIES.find((c) => c.id === m.cat) ?? { label: "" }))}${m.options?.length ? " · " + esc(m.options.map(optionLabel).join(" · ")) : ""}</div>
+          </div>
+          <span class="mrow__price num">${money(m.price)}</span>
+          <button class="switch ${m.active !== false ? "is-on" : ""}" type="button" role="switch"
+            aria-checked="${m.active !== false}" aria-label="${t("menuPage.toggleAria")}" data-toggle="${m.id}"><i></i></button>
+          <button class="btn btn--ghost mrow__edit" type="button" data-edit="${m.id}">${t("mgr.edit")}</button>
+        </div>`).join("") : `<p class="muted bills-none">${t("menuPage.empty")}</p>`}
+    </section>
+  `;
+
+  $("#menuBack").onclick = () => {
+    $("#menuPage").hidden = true;
+    $("#app").hidden = false;
+  };
+  $("#menuAdd").onclick = () => openItemForm(null);
+  $$("[data-mcat]", $("#menuPage")).forEach((b) => (b.onclick = () => {
+    menuPage.cat = b.dataset.mcat;
+    renderMenuPage();
+  }));
+  $$("[data-toggle]", $("#menuPage")).forEach((b) => (b.onclick = () => {
+    const item = currentMenu().find((x) => x.id === b.dataset.toggle);
+    if (!item) return;
+    store.upsertMenuItem({ ...item, active: item.active === false }, auth.actor());
+    renderMenuPage();
+    renderAll();
+  }));
+  $$("[data-edit]", $("#menuPage")).forEach((b) => (b.onclick = () => {
+    const item = currentMenu().find((x) => x.id === b.dataset.edit);
+    if (item) openItemForm(item);
+  }));
 }
 
 function openItemForm(item) {
@@ -1022,7 +1384,10 @@ function openItemForm(item) {
           <input class="field" name="badge" maxlength="20" value="${esc(v.badge ?? "")}" placeholder="${t("mgr.badgePh")}" />
         </label>
         <label class="span-2">${t("mgr.options")}
-          <input class="field" name="options" value="${esc((v.options ?? []).join(", "))}" placeholder="${t("mgr.optionsPh")}" />
+          <input class="field" name="options" value="${esc(optionsText(v))}" placeholder="${t("mgr.optionsPh")}" />
+        </label>
+        <label class="span-2">${t("mgr.stockUse")}
+          <input class="field" name="stockUse" value="${esc(stockUseText(v))}" placeholder="${t("mgr.stockUsePh")}" />
         </label>
         <label class="check span-2">
           <input type="checkbox" name="active" ${v.active !== false ? "checked" : ""} /> ${t("mgr.active")}
@@ -1037,7 +1402,7 @@ function openItemForm(item) {
     </form>`, {
     onMount(m) {
       const form = m.querySelector("#itemForm");
-      m.querySelector("[data-close]").onclick = () => openMenuManager();
+      m.querySelector("[data-close]").onclick = () => closeModal();
       form.onsubmit = (e) => {
         e.preventDefault();
         const f = new FormData(form);
@@ -1054,12 +1419,14 @@ function openItemForm(item) {
           price,
           emoji: String(f.get("emoji") ?? "").trim() || "🍽",
           badge: String(f.get("badge") ?? "").trim() || undefined,
-          options: String(f.get("options") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+          ...parseOptions(String(f.get("options") ?? "")),
+          stockUse: parseStockUse(String(f.get("stockUse") ?? ""), m),
           active: f.get("active") === "on",
         };
+        if (saved.stockUse === null) return;   // parseStockUse already showed the error
         store.upsertMenuItem(saved, auth.actor());
         toast(isNew ? t("mgr.added") : t("mgr.saved"));
-        openMenuManager();
+        afterMenuChange();
         renderAll();
       };
       const del = m.querySelector("#itemDelete");
@@ -1078,7 +1445,7 @@ function openItemForm(item) {
             c.querySelector("#confirmDel").onclick = () => {
               store.deleteMenuItem(v.id, auth.actor());
               toast(t("mgr.deleted"));
-              openMenuManager();
+              afterMenuChange();
               renderAll();
             };
           },
@@ -1100,8 +1467,12 @@ function renderAll() {
 }
 
 store.subscribe(() => {
+  if (!$("#stockPage").hidden) renderStockPage();
+  if (!$("#customersPage").hidden) renderCustomersPage();
+  if (!$("#overview").hidden) renderOverview();
   if (!$("#app").hidden) renderAll();
   if (!$("#reports").hidden) renderReports();
+  if (!$("#menuPage").hidden) renderMenuPage();
 });
 
 /* Language switch: re-render every visible screen in the new language */
@@ -1110,6 +1481,7 @@ onLangChange(() => {
   applyRoleVisibility();
   if (!$("#app").hidden) renderAll();
   if (!$("#reports").hidden) renderReports();
+  if (!$("#menuPage").hidden) renderMenuPage();
 });
 
 applyI18n();

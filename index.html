@@ -21,6 +21,15 @@
       <button class="nav-btn" type="button" aria-current="true">
         <svg viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M16 11h2a2 2 0 0 1 0 4h-2"/></svg><span data-i18n="nav.sell">ขาย</span>
       </button>
+      <button class="nav-btn" type="button" id="btnOverview" data-owner-only>
+        <svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15v-4M12 15V8M17 15v-6"/></svg><span data-i18n="nav.overview">ภาพรวม</span>
+      </button>
+      <button class="nav-btn" type="button" id="btnStock" data-owner-only>
+        <svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8"/><path d="M12 12v8"/></svg><span data-i18n="nav.stock">ของในแก้ว</span>
+      </button>
+      <button class="nav-btn" type="button" id="btnCustomers" data-owner-only>
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5a3 3 0 0 1 0 6M18 14c1.7.8 3 2.7 3 5"/></svg><span data-i18n="nav.customers">ลูกค้า</span>
+      </button>
       <button class="nav-btn" type="button" id="btnQueue">
         <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg><span data-i18n="nav.queue">คิววันนี้</span>
       </button>
@@ -90,6 +99,11 @@
         <button class="btn btn--ghost" id="btnClear" style="min-height:44px" data-i18n="cart.clear">ล้าง</button>
       </div>
 
+      <div class="cust-row">
+        <input class="field" id="custPhone" type="tel" inputmode="tel" autocomplete="off" data-i18n-ph="cust.phonePh" placeholder="เบอร์ลูกค้า (ไม่บังคับ)" />
+        <span class="cust-row__stamp num" id="custStamp"></span>
+      </div>
+
       <div class="cart__lines" id="cartLines"></div>
 
       <div class="cart__foot">
@@ -105,6 +119,16 @@
     </aside>
 
   </div>
+
+  <!-- ===== stock & customers (owner) ===== -->
+  <section class="reports" id="stockPage" hidden></section>
+  <section class="reports" id="customersPage" hidden></section>
+
+  <!-- ===== overview (owner) ===== -->
+  <section class="reports" id="overview" hidden></section>
+
+  <!-- ===== product list (owner & admin) ===== -->
+  <section class="reports" id="menuPage" hidden></section>
 
   <!-- ===== bills & sales (all roles) ===== -->
   <section class="reports" id="bills" hidden></section>

@@ -67,3 +67,6 @@ export const PERMISSIONS = {
 };
 
 export const AUTO_LOCK_MS = 3 * 60 * 1000; // lock the screen after 3 min idle
+
+/* Loyalty: stamps per cup bought, and what a full card gets you. Edit here. */
+export const STAMP_RULE = { perCup: 1, rewardAt: 10 };

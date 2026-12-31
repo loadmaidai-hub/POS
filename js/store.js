@@ -6,7 +6,7 @@
    Realtime). The rest of the app does not need to change.
    ========================================================== */
 
-import { MENU, fmtQueue } from "./config.js";
+import { MENU, fmtQueue, STAMP_RULE } from "./config.js";
 
 const KEY = "pos.v1";
 const channel = "BroadcastChannel" in window ? new BroadcastChannel("pos.v1") : null;
@@ -21,7 +21,48 @@ const blank = () => ({
   queueNo: { store: 0 },   // per-scope queue counter, resets on new day/event
   orders: [],              // see makeOrder()
   audit: [],               // { t, by, action, detail }
+  stock: [],               // { id, name, unit, qty, lowAt }
+  customers: {},           // phone -> { phone, stamps, visits, rewards }
 });
+
+/* Stock and stamps move only when money changes hands (paid), and move back on refund. */
+const cupsIn = (o) => o.lines.reduce((n, l) => n + l.qty, 0);
+function applyPaid(s, o) {
+  const menu = s.menu ?? MENU;
+  o.lines.forEach((l) => {
+    const m = menu.find((x) => x.id === l.id);
+    Object.entries(m?.stockUse ?? {}).forEach(([sid, amt]) => {
+      const it = s.stock.find((x) => x.id === sid);
+      if (it) it.qty -= amt * l.qty;
+    });
+  });
+  o.stockApplied = true;
+  if (o.customerPhone) {
+    const c = (s.customers[o.customerPhone] ??= { phone: o.customerPhone, stamps: 0, visits: 0, rewards: 0 });
+    o.stampsGiven = cupsIn(o) * STAMP_RULE.perCup;
+    c.stamps += o.stampsGiven;
+    c.visits += 1;
+  }
+}
+function reversePaid(s, o) {
+  const menu = s.menu ?? MENU;
+  if (o.stockApplied) {
+    o.lines.forEach((l) => {
+      const m = menu.find((x) => x.id === l.id);
+      Object.entries(m?.stockUse ?? {}).forEach(([sid, amt]) => {
+        const it = s.stock.find((x) => x.id === sid);
+        if (it) it.qty += amt * l.qty;
+      });
+    });
+    o.stockApplied = false;
+  }
+  if (o.stampsGiven && o.customerPhone && s.customers[o.customerPhone]) {
+    const c = s.customers[o.customerPhone];
+    c.stamps = Math.max(0, c.stamps - o.stampsGiven);
+    c.visits = Math.max(0, c.visits - 1);
+    o.stampsGiven = 0;
+  }
+}
 
 let state = load();
 
@@ -118,6 +159,7 @@ export const store = {
       const o = s.orders.find((x) => x.id === orderId);
       if (!o || o.status !== "unpaid") return;
       Object.assign(o, { status: "paid", payMethod: method, paidBy: by, paidAt: Date.now() });
+      applyPaid(s, o);
       s.audit.push({ t: Date.now(), by, action: "mark_paid", detail: `${fmtQueue(o.queue)} ${method}` });
     });
   },
@@ -143,7 +185,44 @@ export const store = {
       const o = s.orders.find((x) => x.id === orderId);
       if (!o || !["paid", "making", "ready", "served"].includes(o.status)) return;
       Object.assign(o, { status: "refunded", refundReason: reason, refundBy: by, refundedAt: Date.now() });
+      reversePaid(s, o);
       s.audit.push({ t: Date.now(), by, action: "refund_order", detail: `${fmtQueue(o.queue)} ${o.total}฿ · ${reason}` });
+    });
+  },
+
+  /* ---- stock (ของในแก้ว) — owner only ---- */
+  upsertStock(item, by) {
+    return commit((s) => {
+      const i = s.stock.findIndex((x) => x.id === item.id);
+      if (i >= 0) s.stock[i] = { ...s.stock[i], ...item };
+      else s.stock.push(item);
+      s.audit.push({ t: Date.now(), by, action: i >= 0 ? "edit_stock" : "add_stock", detail: item.name });
+    });
+  },
+  receiveStock(id, amount, by) {
+    return commit((s) => {
+      const it = s.stock.find((x) => x.id === id);
+      if (!it || !(amount > 0)) return;
+      it.qty += amount;
+      s.audit.push({ t: Date.now(), by, action: "receive_stock", detail: `${it.name} +${amount}` });
+    });
+  },
+  deleteStock(id, by) {
+    return commit((s) => {
+      const it = s.stock.find((x) => x.id === id);
+      s.stock = s.stock.filter((x) => x.id !== id);
+      s.audit.push({ t: Date.now(), by, action: "delete_stock", detail: it?.name ?? id });
+    });
+  },
+
+  /* ---- customers & stamps — owner only ---- */
+  redeemReward(phone, by) {
+    return commit((s) => {
+      const c = s.customers[phone];
+      if (!c || c.stamps < STAMP_RULE.rewardAt) return;
+      c.stamps -= STAMP_RULE.rewardAt;
+      c.rewards += 1;
+      s.audit.push({ t: Date.now(), by, action: "redeem_stamps", detail: phone });
     });
   },
 
